@@ -11,9 +11,9 @@ import {
 } from "./shared";
 import { placeNames } from "./places";
 
-// To change the model, edit only this line (for example "anthropic/claude-sonnet-5-5"
-// for faster, cheaper replies).
-const MODEL = "anthropic/claude-opus-5-5";
+// Claude Haiku 5.5: the fastest and least expensive Claude model, with image input.
+// For deeper answers, change only this line (for example "anthropic/claude-sonnet-5-5").
+const MODEL = "anthropic/claude-haiku-5-5";
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
 const SYSTEM = `You are the voice assistant of LNIMC, the Libya National Intelligence & Monitoring Center dashboard. The people talking to you are the center's own analysts.
@@ -103,7 +103,7 @@ export async function runAssistant(
     res = await fetch(GATEWAY_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, messages, tools: [proposeEventTool], max_tokens: 1200 }),
+      body: JSON.stringify({ model: MODEL, messages, tools: [proposeEventTool], max_tokens: 600 }),
       signal: AbortSignal.timeout(60_000),
     });
   } catch (error) {

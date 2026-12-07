@@ -295,7 +295,7 @@ export function VoiceAssistant() {
   function readFile(file: File) {
     const img = new Image();
     img.onload = () => {
-      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
       c.width = Math.round(img.width * k);
       c.height = Math.round(img.height * k);
@@ -329,7 +329,7 @@ export function VoiceAssistant() {
           language: s.language,
           page: pathRef.current,
           snapshot: buildSnapshot(s),
-          history: history.current.slice(-12),
+          history: history.current.slice(-8),
           message,
           image: image ? image.split(",")[1] : undefined,
         },
