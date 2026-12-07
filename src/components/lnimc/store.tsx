@@ -21,6 +21,7 @@ interface Store {
   select: (e: MonitoringEvent | null) => void;
   approved: Set<string>;
   approve: (id: string) => void;
+  addAudit: (entry: Omit<AuditEntry, "id" | "time">) => void;
   weatherStatus: string;
   setWeatherStatus: (s: string) => void;
 }
@@ -65,6 +66,14 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
       ...prev,
     ]);
   }
+  function addAudit(entry: Omit<AuditEntry, "id" | "time">) {
+    setAudit((prev) =>
+      [{ ...entry, id: `audit-ui-${Date.now()}`, time: new Date().toISOString() }, ...prev].slice(
+        0,
+        600,
+      ),
+    );
+  }
   return (
     <Context.Provider
       value={{
@@ -81,6 +90,7 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
         select,
         approved,
         approve,
+        addAudit,
         weatherStatus,
         setWeatherStatus,
       }}

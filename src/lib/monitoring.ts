@@ -4,7 +4,8 @@ import type { Polygon } from "geojson";
 export type Language = "en" | "ar";
 export type Region = "Western" | "Eastern" | "Southern";
 export type Category = "Cybersecurity" | "Weather" | "Wildfire" | "Disaster";
-export type SourceStatus = "Simulated Data" | "Live API Data" | "Connected Security Data";
+export type SourceStatus =
+  "Simulated Data" | "Live API Data" | "Connected Security Data" | "Field Report";
 export interface MonitoringEvent {
   id: string;
   title: string;
@@ -210,4 +211,5 @@ export const sourceArabic = {
   "Simulated Data": "بيانات محاكاة",
   "Live API Data": "بيانات مباشرة",
   "Connected Security Data": "بيانات أمنية متصلة",
+  "Field Report": "بلاغ ميداني",
 };

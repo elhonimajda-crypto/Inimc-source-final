@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMonitoring } from "./store";
+import { VoiceAssistant } from "./VoiceAssistant";
 import { regionArabic, sourceArabic, severityArabic } from "@/lib/monitoring";
 export const navigation = [
   { path: "/", en: "National Overview", ar: "نظرة وطنية عامة", icon: LayoutDashboard },
@@ -276,6 +277,7 @@ export function OperationsShell({ children }: { children: ReactNode }) {
           </section>
         </div>
       )}
+      <VoiceAssistant />
     </div>
   );
 }
