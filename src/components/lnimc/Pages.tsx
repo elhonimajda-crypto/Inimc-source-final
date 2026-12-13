@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Activity,
@@ -28,9 +28,18 @@ import {
   ActivityChart,
   agentNames,
 } from "./Dashboard";
-import { categoryArabic, regionArabic, sourceArabic, type MonitoringEvent } from "@/lib/monitoring";
+import {
+  categoryArabic,
+  eventKind,
+  kindLabel,
+  regionArabic,
+  sourceArabic,
+  type MonitoringEvent,
+} from "@/lib/monitoring";
+import { levelArabic } from "@/lib/sources/forecast";
+import { summarizeCyberRisk } from "@/lib/cyber/risk";
+import type { SourceState } from "@/lib/sources/live.functions";
 import { parseSecurityImport, downloadReport } from "@/lib/imports";
-import { fetchLibyaWeather } from "@/lib/weather";
 export function EventsTable({ events }: { events: MonitoringEvent[] }) {
   const { t, language, select, analyses, approved } = useMonitoring();
   return (
@@ -81,8 +90,9 @@ export function EventsTable({ events }: { events: MonitoringEvent[] }) {
                         : "text-cyan"
                   }
                 >
-                  {language === "en" ? e.source : sourceArabic[e.source]}
+                  {e.provider ?? (language === "en" ? e.source : sourceArabic[e.source])}
                 </span>
+                <div className="text-[9px] mt-1">{t(...kindLabel[eventKind(e)])}</div>
                 <div className="text-[9px] text-muted-foreground mt-1">
                   {e.timestamp.slice(0, 10)} {e.timestamp.slice(11, 16)} UTC
                 </div>
@@ -109,6 +119,77 @@ export function EventsTable({ events }: { events: MonitoringEvent[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+export function CyberRiskPanel() {
+  const { t, events, approved, analyses } = useMonitoring();
+  const r = summarizeCyberRisk(events, approved);
+  const tone = r.score >= 70 ? "text-destructive" : r.score >= 40 ? "text-warning" : "text-success";
+  return (
+    <section className="panel mb-5">
+      <div className="panel-head">
+        <h2>
+          <ShieldCheck size={16} className="text-primary" />
+          {t("Cyber Risk Dashboard", "لوحة المخاطر السيبرانية")}
+        </h2>
+        <span className="text-[10px] text-muted-foreground">
+          {t("Method: docs/methodology.md", "المنهجية: docs/methodology.md")}
+        </span>
+      </div>
+      <div className="stats-grid p-4">
+        {[
+          [t("Risk score", "درجة المخاطر"), `${r.score}/100`, tone],
+          [t("Threats detected", "التهديدات المكتشفة"), r.threats, ""],
+          [t("Open incidents", "الحوادث المفتوحة"), r.open, ""],
+          [t("Connected devices", "الأجهزة المتصلة"), 0, "text-muted-foreground"],
+          [t("Risk, last 24 h", "المخاطر آخر 24 ساعة"), `${r.trend24h}/100`, ""],
+          [t("Risk, last 7 days", "المخاطر آخر 7 أيام"), `${r.trend7d}/100`, ""],
+        ].map(([label, value, cls]) => (
+          <article key={String(label)} className="stat">
+            <div className="stat-top">
+              <span>{label}</span>
+            </div>
+            <div className={`stat-number ${cls}`}>{value}</div>
+          </article>
+        ))}
+      </div>
+      <div className="px-4 pb-4 text-xs">
+        {r.contributors.length === 0 ? (
+          <p className="text-muted-foreground">
+            {t(
+              "No security events yet. Connect devices through Wazuh (see docs/wazuh-setup.md) or import authorized logs in Settings. The score stays 0 until real evidence exists.",
+              "لا توجد أحداث أمنية بعد. اربط الأجهزة عبر Wazuh (راجع docs/wazuh-setup.md) أو استورد سجلات معتمدة من الإعدادات. تبقى الدرجة 0 حتى توجد أدلة حقيقية.",
+            )}
+          </p>
+        ) : (
+          <>
+            <h3 className="text-sm mb-2">
+              {t("Why the risk is at this level", "لماذا المخاطر بهذا المستوى")}
+            </h3>
+            <ul className="space-y-1">
+              {r.contributors.map((c) => (
+                <li key={c.event.id}>
+                  <b>{c.risk}</b> · {t(c.event.title, c.event.titleAr)} (
+                  {t(c.event.location, c.event.locationAr)}) —{" "}
+                  <span className="text-muted-foreground">
+                    {t(
+                      `severity ${c.inputs.severity}/10, evidence ${c.inputs.evidence}, asset criticality ${c.inputs.assetCriticality}/5`,
+                      `الشدة ${c.inputs.severity}/10، الدليل ${c.inputs.evidence}، أهمية الأصل ${c.inputs.assetCriticality}/5`,
+                    )}
+                  </span>
+                  {analyses.find((a) => a.event.id === c.event.id)?.recommendation && (
+                    <div className="text-[10px] text-cyan">
+                      {t("Recommendation", "التوصية")}:{" "}
+                      {analyses.find((a) => a.event.id === c.event.id)?.recommendation}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 export function IncidentsPage({ cyber = false }: { cyber?: boolean }) {
@@ -148,6 +229,7 @@ export function IncidentsPage({ cyber = false }: { cyber?: boolean }) {
           </Link>
         </Button>
       </PageHeading>
+      {cyber && <CyberRiskPanel />}
       <div className="notice">
         {t(
           "No nationwide live cybersecurity monitoring is connected. Sample scenarios are not real incidents; imported logs are connected evidence, not independently verified threats.",
@@ -217,88 +299,127 @@ export function MapPage() {
     </>
   );
 }
+const statusArabic: Record<SourceState["status"], string> = {
+  Connected: "متصل",
+  Disconnected: "غير متصل",
+  Delayed: "متأخر",
+  Error: "خطأ",
+};
+export function SourceStatusBadge({ s }: { s: SourceState }) {
+  const { t } = useMonitoring();
+  return (
+    <span className={`source-status ${s.status}`} title={s.message}>
+      {t(s.status, statusArabic[s.status])}
+    </span>
+  );
+}
 export function ClimatePage() {
-  const { t, events, setEvents, weatherStatus, setWeatherStatus } = useMonitoring();
-  const [error, setError] = useState("");
-  async function refresh() {
-    setWeatherStatus("loading");
-    setError("");
-    try {
-      const data = await fetchLibyaWeather();
-      setEvents((prev) => [...data, ...prev.filter((e) => !e.id.startsWith("LIVE-WEATHER-"))]);
-      setWeatherStatus("live");
-    } catch {
-      setWeatherStatus("unavailable");
-      setError(
-        t(
-          "Open-Meteo could not be reached. Existing observations retain their source timestamps; no live coverage is claimed.",
-          "تعذر الاتصال بـ Open-Meteo. تحتفظ الأرصاد الحالية بطوابعها الزمنية؛ لا يُدّعى وجود تغطية مباشرة.",
-        ),
-      );
-    }
-  }
+  const { t, language, events, forecasts, sources, liveLoading, refreshLive, liveUpdatedAt } =
+    useMonitoring();
+  const ar = language === "ar";
+  const meteo = sources.find((s) => s.id === "open-meteo");
+  const ordered = [...forecasts].sort(
+    (a, b) =>
+      ["critical", "high", "medium", "low"].indexOf(a.level) -
+      ["critical", "high", "medium", "low"].indexOf(b.level),
+  );
   return (
     <>
       <PageHeading
-        en="Climate & Weather Monitoring"
-        ar="مراقبة المناخ والطقس"
-        subtitle="Weather observations, environmental indicators, and wildfire preparedness."
-        subtitleAr="أرصاد الطقس والمؤشرات البيئية والاستعداد لحرائق الغابات."
+        en="Climate, Weather & Flood Monitoring"
+        ar="مراقبة المناخ والطقس والفيضانات"
+        subtitle="Current conditions, 7-day outlook and flood risk for 19 Libyan cities."
+        subtitleAr="الأحوال الحالية وتوقعات 7 أيام وخطر الفيضانات لـ 19 مدينة ليبية."
       >
-        <Button size="sm" onClick={() => void refresh()} disabled={weatherStatus === "loading"}>
-          <RefreshCw />
-          {weatherStatus === "loading"
-            ? t("Connecting…", "جارٍ الاتصال…")
-            : t("Fetch live weather", "جلب الطقس المباشر")}
+        {meteo && <SourceStatusBadge s={meteo} />}
+        <Button size="sm" onClick={() => void refreshLive()} disabled={liveLoading}>
+          <RefreshCw className={liveLoading ? "animate-spin" : ""} />
+          {liveLoading ? t("Updating…", "جارٍ التحديث…") : t("Refresh now", "حدّث الآن")}
         </Button>
       </PageHeading>
-      {error && (
-        <div role="alert" className="notice">
-          {error}
-        </div>
-      )}
-      <div className="agent-grid mb-5">
-        {["Tripoli", "Benghazi", "Sabha"].map((city) => {
-          const live = events.find((e) => e.id === `LIVE-WEATHER-${city}`);
-          return (
-            <article className="agent-card" key={city}>
-              <div className="flex justify-between items-center">
-                <CloudSun className="text-cyan" size={22} />
-                <span
-                  className={
-                    live ? "text-success text-[10px]" : "text-muted-foreground text-[10px]"
-                  }
-                >
-                  {live
-                    ? t("Live API Data", "بيانات مباشرة")
-                    : t("Unavailable Data", "بيانات غير متاحة")}
-                </span>
-              </div>
-              <h3>
-                {t(city, city === "Tripoli" ? "طرابلس" : city === "Benghazi" ? "بنغازي" : "سبها")}
-              </h3>
-              <div className="report-value">{live ? `${live.value}°C` : "— °C"}</div>
-              <p>
-                {live
-                  ? t(live.detail, live.detailAr)
-                  : t("Open-Meteo · not connected", "Open-Meteo · غير متصل")}
-              </p>
-              {live && (
-                <p className="mt-2 font-mono">
-                  {live.timestamp.slice(0, 16).replace("T", " ")} UTC
-                </p>
-              )}
-            </article>
-          );
-        })}
-      </div>
       <div className="notice">
         {t(
-          "NASA FIRMS and GDACS are not connected. Wildfire and disaster scenarios remain simulated. Open-Meteo provides modeled observations, not confirmed emergency alerts.",
-          "ناسا FIRMS وGDACS غير متصلين. تظل سيناريوهات الحرائق والكوارث محاكاة. يوفر Open-Meteo أرصاداً نموذجية وليست تنبيهات طوارئ مؤكدة.",
+          "Three kinds of information are kept apart: observed events (satellite or sensor), official warnings (GDACS), and LNIMC's probabilistic forecast from Open-Meteo and Copernicus GloFAS models. A forecast level is not an official warning.",
+          "نفصل بين ثلاثة أنواع: أحداث مرصودة فعلياً (أقمار صناعية أو حساسات)، وتحذيرات رسمية (GDACS)، وتوقع احتمالي تحسبه المنصة من نماذج Open-Meteo وCopernicus GloFAS. مستوى التوقع ليس تحذيراً رسمياً.",
         )}
       </div>
+      {meteo && meteo.status !== "Connected" && (
+        <div role="alert" className="notice">
+          {t(
+            `Open-Meteo: ${meteo.status}. ${meteo.message}`,
+            `Open-Meteo: ${statusArabic[meteo.status]}. ${meteo.message}`,
+          )}
+        </div>
+      )}
       <section className="panel">
+        <div className="panel-head">
+          <h2>
+            <CloudSun size={16} className="text-cyan" />
+            {t("Current conditions and 7-day outlook", "الأحوال الحالية وتوقعات 7 أيام")}
+          </h2>
+          <span className="text-[10px] text-muted-foreground font-mono">
+            {liveUpdatedAt ? `${liveUpdatedAt.slice(0, 16).replace("T", " ")} UTC` : "—"}
+          </span>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{t("City", "المدينة")}</th>
+                <th>{t("Level", "المستوى")}</th>
+                <th>°C</th>
+                <th>{t("Humidity", "الرطوبة")}</th>
+                <th>{t("Wind km/h", "الرياح كم/س")}</th>
+                <th>{t("Pressure hPa", "الضغط هكتوباسكال")}</th>
+                <th>{t("Rain next 7 days (mm/day)", "المطر 7 أيام (مم/يوم)")}</th>
+                <th>{t("Why", "السبب")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ordered.map((f) => (
+                <tr key={f.place.name}>
+                  <td className="whitespace-nowrap">{t(f.place.name, f.place.ar)}</td>
+                  <td>
+                    <span className={`level-chip ${f.level}`}>
+                      {ar ? levelArabic[f.level] : f.level}
+                    </span>
+                  </td>
+                  <td className="font-mono">{f.current.temperature}</td>
+                  <td className="font-mono">{f.current.humidity}%</td>
+                  <td className="font-mono">{f.current.windKmh}</td>
+                  <td className="font-mono">{Math.round(f.current.pressureHpa)}</td>
+                  <td className="font-mono text-[10px] whitespace-nowrap">
+                    {f.daily.map((d) => d.precipitationMm).join(" · ")}
+                  </td>
+                  <td className="text-[10px]">
+                    {f.reasons.length
+                      ? f.reasons.map((r) => r[ar ? 1 : 0]).join(ar ? "؛ " : "; ")
+                      : t("No threshold reached", "لم يُتجاوز أي حد")}
+                  </td>
+                </tr>
+              ))}
+              {forecasts.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="text-center text-muted-foreground">
+                    {liveLoading
+                      ? t("Loading forecasts…", "تحميل التوقعات…")
+                      : t("Forecast source unavailable.", "مصدر التوقعات غير متاح.")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {forecasts[0] && (
+          <p className="px-4 py-3 text-[10px] text-muted-foreground">
+            {t(
+              `Issued ${forecasts[0].issuedAt.slice(0, 16).replace("T", " ")} UTC · valid until ${forecasts[0].validUntil.slice(0, 10)} · Open-Meteo (ECMWF, DWD, NOAA models) and Copernicus GloFAS river discharge. Thresholds: docs/methodology.md.`,
+              `صدر ${forecasts[0].issuedAt.slice(0, 16).replace("T", " ")} UTC · صالح حتى ${forecasts[0].validUntil.slice(0, 10)} · Open-Meteo (نماذج ECMWF وDWD وNOAA) وتصريف الأودية من Copernicus GloFAS. الحدود موثقة في docs/methodology.md.`,
+            )}
+          </p>
+        )}
+      </section>
+      <section className="panel section-gap">
         <div className="panel-head">
           <h2>{t("Environmental event register", "سجل الأحداث البيئية")}</h2>
         </div>
@@ -568,7 +689,22 @@ export function ReportsPage() {
   );
 }
 export function SettingsPage() {
-  const { t, language, setLanguage, events, setEvents, weatherStatus } = useMonitoring();
+  const {
+    t,
+    language,
+    setLanguage,
+    events,
+    setEvents,
+    sources,
+    liveLoading,
+    refreshLive,
+    dataMode,
+    setDataMode,
+  } = useMonitoring();
+  const [notify, setNotify] = useState<string>("default");
+  useEffect(() => {
+    setNotify(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
+  }, []);
   const [authorized, setAuthorized] = useState(false);
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
@@ -618,74 +754,113 @@ export function SettingsPage() {
             <Zap size={16} className="text-cyan" />
             {t("Data source connections", "اتصالات مصادر البيانات")}
           </h2>
-          <span className="demo-tag">{t("NO PAID SERVICES", "لا خدمات مدفوعة")}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void refreshLive()}
+            disabled={liveLoading}
+          >
+            <RefreshCw className={liveLoading ? "animate-spin" : ""} />
+            {t("Test connections", "اختبر الاتصالات")}
+          </Button>
         </div>
-        {[
-          {
-            name: "Open-Meteo",
-            desc: t(
-              "Free modeled weather observations for Tripoli, Benghazi, and Sabha.",
-              "أرصاد طقس نموذجية مجانية لطرابلس وبنغازي وسبها.",
-            ),
-            status:
-              weatherStatus === "live"
-                ? t("Live API Data", "بيانات مباشرة")
-                : t("Unavailable Data", "بيانات غير متاحة"),
-            available: weatherStatus === "live",
-          },
-          {
-            name: "NASA FIRMS",
-            desc: t(
-              "Wildfire endpoint prepared. API credentials and a secure connection are not configured.",
-              "نقطة اتصال الحرائق معدة. بيانات الاعتماد والاتصال الآمن غير مهيأين.",
-            ),
-            status: t("Unavailable Data", "بيانات غير متاحة"),
-            available: false,
-          },
-          {
-            name: "GDACS",
-            desc: t(
-              "Disaster feed identified; adapter not connected. No active disaster feed is claimed.",
-              "مصدر الكوارث محدد؛ المحول غير متصل. لا يُدّعى وجود مصدر كوارث نشط.",
-            ),
-            status: t("Unavailable Data", "بيانات غير متاحة"),
-            available: false,
-          },
-          {
-            name: t("Authorized security logs", "السجلات الأمنية المعتمدة"),
-            desc: t(
-              "CSV / JSON uploads only. No live network sensors are connected.",
-              "تحميل CSV / JSON فقط. لا توجد حساسات شبكة مباشرة متصلة.",
-            ),
-            status: connected
-              ? t("Connected Security Data", "بيانات أمنية متصلة")
-              : t("Unavailable Data", "بيانات غير متاحة"),
-            available: connected,
-          },
-        ].map((s) => (
-          <div key={s.name} className="source-row">
+        {sources.map((s) => (
+          <div key={s.id} className="source-row">
             <div className="stat-icon text-cyan">
               <Globe size={17} />
             </div>
             <div className="flex-1 min-w-0">
               <h3 className="text-sm">{s.name}</h3>
-              <p>{s.desc}</p>
+              <p>
+                {s.message}
+                {s.status === "Connected" || s.status === "Delayed"
+                  ? ` · ${s.count} ${t("records", "سجل")}`
+                  : ""}
+              </p>
+              <p className="text-[10px] text-muted-foreground font-mono">
+                {t("Checked", "فُحص")} {s.checkedAt.slice(0, 16).replace("T", " ")} UTC ·{" "}
+                {t("last success", "آخر نجاح")}{" "}
+                {s.lastSuccessAt ? `${s.lastSuccessAt.slice(0, 16).replace("T", " ")} UTC` : "—"}
+              </p>
             </div>
-            <span
-              className={`text-[10px] whitespace-nowrap ${s.available ? "text-success" : "text-muted-foreground"}`}
-            >
-              {s.status}
-            </span>
-            {s.name === "Open-Meteo" && (
-              <Button asChild variant="outline" size="sm">
-                <Link to="/climate">
-                  <ArrowUpRight />
-                  {t("Weather", "الطقس")}
-                </Link>
-              </Button>
-            )}
+            <SourceStatusBadge s={s} />
           </div>
         ))}
+        {sources.length === 0 && (
+          <p className="p-4 text-xs text-muted-foreground">
+            {liveLoading
+              ? t("Checking sources…", "جارٍ فحص المصادر…")
+              : t("Not checked yet.", "لم يُفحص بعد.")}
+          </p>
+        )}
+        <div className="source-row">
+          <div className="stat-icon text-cyan">
+            <ShieldCheck size={17} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-sm">{t("Authorized security logs", "السجلات الأمنية المعتمدة")}</h3>
+            <p>
+              {t(
+                "CSV / JSON uploads below. Live device monitoring arrives with the Integrations page (Wazuh).",
+                "رفع ملفات CSV / JSON أدناه. المراقبة المباشرة للأجهزة تأتي مع صفحة التكاملات (Wazuh).",
+              )}
+            </p>
+          </div>
+          <span className={`source-status ${connected ? "Connected" : "Disconnected"}`}>
+            {connected ? t("Imported", "مستورد") : t("Disconnected", "غير متصل")}
+          </span>
+        </div>
+      </section>
+      <section className="panel section-gap">
+        <div className="panel-head">
+          <h2>
+            <LockKeyhole size={16} className="text-primary" />
+            {t("Data mode and alerts", "وضع البيانات والتنبيهات")}
+          </h2>
+        </div>
+        <div className="source-row">
+          <div className="flex-1 min-w-0">
+            <h3 className="text-sm">{t("Show demo scenarios", "إظهار سيناريوهات تجريبية")}</h3>
+            <p>
+              {t(
+                "Off in production. When on, eight labelled sample events are added for training; they never mix silently with real data.",
+                "مطفأ في التشغيل الفعلي. عند تشغيله تُضاف ثمانية أحداث تجريبية موسومة للتدريب، ولا تختلط بالبيانات الحقيقية دون علامة.",
+              )}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant={dataMode === "demo" ? "secondary" : "outline"}
+            onClick={() => setDataMode(dataMode === "demo" ? "live" : "demo")}
+          >
+            {dataMode === "demo" ? t("Demo on", "التجريبي مفعّل") : t("Live only", "مباشر فقط")}
+          </Button>
+        </div>
+        <div className="source-row">
+          <div className="flex-1 min-w-0">
+            <h3 className="text-sm">{t("Browser notifications", "إشعارات المتصفح")}</h3>
+            <p>
+              {t(
+                "Get a notification when a new high-severity fire, official warning or forecast appears. Data refreshes every 5 minutes while the page is open.",
+                "استلم إشعاراً عند ظهور حريق أو تحذير رسمي أو توقع جديد عالي الخطورة. تتحدث البيانات كل 5 دقائق ما دامت الصفحة مفتوحة.",
+              )}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              if (typeof Notification === "undefined") return;
+              void Notification.requestPermission().then(setNotify);
+            }}
+          >
+            {notify === "granted"
+              ? t("Enabled", "مفعّلة")
+              : notify === "denied"
+                ? t("Blocked in browser", "محظورة في المتصفح")
+                : t("Enable", "فعّل")}
+          </Button>
+        </div>
       </section>
       <section className="panel section-gap">
         <div className="panel-head">

@@ -22,6 +22,41 @@ export interface MonitoringEvent {
   detailAr: string;
   timestamp: string;
   value?: number;
+  /** What kind of information this is; kept separate so a forecast is never shown as an observation. */
+  kind?: EventKind;
+  /** Name of the upstream provider, e.g. "NASA FIRMS (VIIRS S-NPP)". */
+  provider?: string;
+  /** Link to the provider's own record of this event. */
+  providerUrl?: string;
+  /** When the provider observed or issued it (ISO). `timestamp` mirrors this. */
+  observedAt?: string;
+  /** When LNIMC imported it (ISO). */
+  importedAt?: string;
+  /** Last time the provider updated it (ISO). */
+  updatedAt?: string;
+  /** Provider's own confidence wording, e.g. "nominal" or "high". */
+  confidence?: string;
+  /** Radius of the affected or at-risk area, for shading on the map. */
+  radiusKm?: number;
+  /** Validity window end for forecasts and warnings (ISO). */
+  validUntil?: string;
+}
+export type EventKind =
+  "observed" | "official-warning" | "forecast" | "simulated" | "field-report" | "security";
+export const kindLabel: Record<EventKind, [string, string]> = {
+  observed: ["Observed by satellite or sensor", "مرصود فعلياً بالأقمار الصناعية أو الحساسات"],
+  "official-warning": ["Official warning", "تحذير رسمي"],
+  forecast: ["Model forecast (probabilistic)", "توقع نموذجي احتمالي"],
+  simulated: ["Simulated demo data", "بيانات محاكاة تجريبية"],
+  "field-report": ["Field report, unverified", "بلاغ ميداني غير مؤكد"],
+  security: ["Security event", "حدث أمني"],
+};
+export function eventKind(e: MonitoringEvent): EventKind {
+  if (e.kind) return e.kind;
+  if (e.source === "Simulated Data") return "simulated";
+  if (e.source === "Field Report") return "field-report";
+  if (e.source === "Connected Security Data") return "security";
+  return "observed";
 }
 export interface AgentOutput {
   agent: string;
