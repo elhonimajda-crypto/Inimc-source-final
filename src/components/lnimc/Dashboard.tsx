@@ -9,6 +9,7 @@ import {
   Flame,
   MapPin,
   Network,
+  Newspaper,
   Radio,
   Shield,
   ShieldCheck,
@@ -24,6 +25,9 @@ import {
   type MonitoringEvent,
 } from "@/lib/monitoring";
 import { downloadReport } from "@/lib/imports";
+import { filterEvents, noFilters, type EventFilters } from "@/lib/filters";
+import { libyanPlaces } from "@/lib/assistant/places";
+import { eventKind, kindLabel } from "@/lib/monitoring";
 const LibyaMap = lazy(() => import("./LibyaMap"));
 export const agentNames = [
   ["Cybersecurity Agent", "وكيل الأمن السيبراني", ShieldCheck],
@@ -67,52 +71,57 @@ export function Severity({ event }: { event: MonitoringEvent }) {
 }
 export function EventIcon({ event }: { event: MonitoringEvent }) {
   const Icon =
-    event.category === "Cybersecurity"
-      ? Shield
-      : event.category === "Weather"
-        ? CloudSun
-        : event.category === "Wildfire"
-          ? Flame
-          : Waves;
+    event.category === "Intelligence"
+      ? Newspaper
+      : event.category === "Cybersecurity"
+        ? Shield
+        : event.category === "Weather"
+          ? CloudSun
+          : event.category === "Wildfire"
+            ? Flame
+            : Waves;
   return (
     <Icon
       size={15}
       className={
-        event.category === "Cybersecurity"
-          ? "text-primary"
-          : event.category === "Weather"
-            ? "text-cyan"
-            : event.category === "Wildfire"
-              ? "text-warning"
-              : "text-destructive"
+        event.category === "Intelligence"
+          ? "text-cyan"
+          : event.category === "Cybersecurity"
+            ? "text-primary"
+            : event.category === "Weather"
+              ? "text-cyan"
+              : event.category === "Wildfire"
+                ? "text-warning"
+                : "text-destructive"
       }
     />
   );
 }
 export function MapPanel({ large = false }: { large?: boolean }) {
-  const { t, events } = useMonitoring();
-  const [region, setRegion] = useState("All");
-  const [category, setCategory] = useState("All");
+  const { t, events, liveUpdatedAt, dataMode } = useMonitoring();
+  const [filters, setFilters] = useState<EventFilters>(noFilters);
+  const set = (k: keyof EventFilters) => (v: string) => setFilters((f) => ({ ...f, [k]: v }));
+  const shown = filterEvents(events, filters);
   return (
     <section className="panel">
       <div className="panel-head">
         <div>
           <h2>
             <MapPin size={16} className="text-primary" />
-            {t("Libya Operational Map", "خريطة العمليات الليبية")}
+            {t("Live Operational Map", "خريطة العمليات المباشرة")}
           </h2>
           <p className="panel-subtitle">
             {t(
-              "Geographically validated events · Libya only",
-              "أحداث تم التحقق من مواقعها · ليبيا فقط",
+              "OpenStreetMap · real sources, validated inside Libya",
+              "OpenStreetMap · مصادر حقيقية، تم التحقق من وقوعها داخل ليبيا",
             )}
           </p>
         </div>
         <select
           aria-label={t("Filter map by region", "تصفية الخريطة حسب المنطقة")}
           className="field text-[10px] py-1.5 px-2 max-w-36"
-          value={region}
-          onChange={(e) => setRegion(e.target.value)}
+          value={filters.region}
+          onChange={(e) => set("region")(e.target.value)}
         >
           <option value="All">{t("All regions", "جميع المناطق")}</option>
           {(["Western", "Eastern", "Southern"] as const).map((r) => (
@@ -123,26 +132,75 @@ export function MapPanel({ large = false }: { large?: boolean }) {
         </select>
       </div>
       {large && (
-        <div className="px-4 py-3 border-b border-border flex gap-2 flex-wrap">
-          {["All", "Cybersecurity", "Weather", "Wildfire", "Disaster"].map((c) => (
+        <div className="px-4 py-3 border-b border-border flex gap-2 flex-wrap items-center">
+          {["All", "Wildfire", "Disaster", "Weather", "Cybersecurity", "Intelligence"].map((c) => (
             <Button
               key={c}
               size="sm"
-              variant={category === c ? "secondary" : "ghost"}
-              onClick={() => setCategory(c)}
+              variant={filters.category === c ? "secondary" : "ghost"}
+              onClick={() => set("category")(c)}
             >
               {c === "All"
                 ? t("All events", "جميع الأحداث")
                 : t(c, categoryArabic[c as keyof typeof categoryArabic])}
             </Button>
           ))}
+          <select
+            aria-label={t("City", "المدينة")}
+            className="field text-[11px] py-1.5 px-2"
+            value={filters.city}
+            onChange={(e) => set("city")(e.target.value)}
+          >
+            <option value="All">{t("All cities", "كل المدن")}</option>
+            {libyanPlaces.map((p) => (
+              <option key={p.name} value={p.name}>
+                {t(p.name, p.ar)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t("Severity", "الخطورة")}
+            className="field text-[11px] py-1.5 px-2"
+            value={filters.severity}
+            onChange={(e) => set("severity")(e.target.value)}
+          >
+            <option value="All">{t("All severities", "كل المستويات")}</option>
+            {(["High", "Medium", "Low"] as const).map((v) => (
+              <option key={v} value={v}>
+                {t(v, severityArabic[v])}
+              </option>
+            ))}
+          </select>
+          <label className="text-[11px] text-muted-foreground flex items-center gap-1">
+            {t("From", "من")}
+            <input
+              type="date"
+              className="field text-[11px] py-1 px-2"
+              value={filters.from}
+              onChange={(e) => set("from")(e.target.value)}
+            />
+          </label>
+          <label className="text-[11px] text-muted-foreground flex items-center gap-1">
+            {t("To", "إلى")}
+            <input
+              type="date"
+              className="field text-[11px] py-1 px-2"
+              value={filters.to}
+              onChange={(e) => set("to")(e.target.value)}
+            />
+          </label>
+          {JSON.stringify(filters) !== JSON.stringify(noFilters) && (
+            <Button size="sm" variant="ghost" onClick={() => setFilters(noFilters)}>
+              {t("Clear", "مسح")}
+            </Button>
+          )}
         </div>
       )}
       <div className={`map-host ${large ? "large" : ""}`}>
         <ClientOnly
           fallback={
             <div className="grid place-items-center h-full text-muted-foreground text-xs">
-              {t("Loading Libya map…", "تحميل خريطة ليبيا…")}
+              {t("Loading map…", "تحميل الخريطة…")}
             </div>
           }
         >
@@ -153,44 +211,49 @@ export function MapPanel({ large = false }: { large?: boolean }) {
               </div>
             }
           >
-            <LibyaMap region={region} category={category} />
+            <LibyaMap filters={filters} interactive={large} />
           </Suspense>
         </ClientOnly>
         <div className="map-badge">
           <span className="status-dot" />
-          {
-            events.filter(
-              (e) =>
-                (region === "All" || e.region === region) &&
-                (category === "All" || e.category === category),
-            ).length
-          }{" "}
-          {t("VALIDATED LOCATIONS", "مواقع تم التحقق منها")}
+          {shown.length} {t("EVENTS ON MAP", "حدثاً على الخريطة")}
         </div>
       </div>
       <div className="map-legend">
         <div className="flex gap-4 flex-wrap">
           {[
-            { name: "Cybersecurity", ar: "الأمن السيبراني", color: "bg-primary" },
-            { name: "Weather", ar: "الطقس", color: "bg-cyan" },
-            { name: "Wildfire", ar: "الحرائق", color: "bg-warning" },
-            { name: "Disaster", ar: "الكوارث", color: "bg-destructive" },
+            { en: "Observed", ar: "مرصود فعلياً", style: { background: "#dc2626" } },
+            {
+              en: "Official warning",
+              ar: "تحذير رسمي",
+              style: { background: "#f97316", outline: "2px solid #fff" },
+            },
+            {
+              en: "Forecast (probabilistic)",
+              ar: "توقع احتمالي",
+              style: { background: "transparent", border: "2px dashed #f97316" },
+            },
+            { en: "My location", ar: "موقعي", style: { background: "#3b82f6" } },
           ].map((c) => (
-            <span className="flex items-center gap-1.5" key={c.name}>
-              <span className={`legend-dot ${c.color}`} />
-              {t(c.name, c.ar)}
+            <span className="flex items-center gap-1.5" key={c.en}>
+              <span className="legend-dot" style={c.style} />
+              {t(c.en, c.ar)}
             </span>
           ))}
         </div>
-        <span className="text-warning">
-          {t("Sample events labeled in detail", "أحداث تجريبية موضحة بالتفصيل")}
+        <span className={dataMode === "demo" ? "text-warning" : "text-muted-foreground"}>
+          {dataMode === "demo"
+            ? t("Demo mode: sample events shown", "وضع تجريبي: تظهر أحداث تجريبية")
+            : liveUpdatedAt
+              ? `${t("Updated", "آخر تحديث")} ${liveUpdatedAt.slice(11, 16)} UTC`
+              : t("Connecting to sources…", "جارٍ الاتصال بالمصادر…")}
         </span>
       </div>
     </section>
   );
 }
 export function RegionRisk() {
-  const { t, language, analyses, events } = useMonitoring();
+  const { t, language, analyses, events, dataMode } = useMonitoring();
   return (
     <section className="panel">
       <div className="panel-head">
@@ -198,7 +261,7 @@ export function RegionRisk() {
           <Activity size={15} className="text-cyan" />
           {t("Regional Risk Index", "مؤشر المخاطر الإقليمي")}
         </h2>
-        <span className="demo-tag">{t("DEMO", "تجريبي")}</span>
+        {dataMode === "demo" && <span className="demo-tag">{t("DEMO", "تجريبي")}</span>}
       </div>
       {(["Western", "Eastern", "Southern"] as const).map((r) => {
         const scores = analyses.filter((a) => a.event.region === r);
@@ -218,8 +281,7 @@ export function RegionRisk() {
               <div className="progress-fill" style={{ width: `${score}%` }} />
             </div>
             <div className="text-[9px] text-muted-foreground mt-1.5">
-              {events.filter((e) => e.region === r).length}{" "}
-              {t("monitored sample events", "أحداث تجريبية مرصودة")}
+              {events.filter((e) => e.region === r).length} {t("monitored events", "أحداث مرصودة")}
             </div>
           </div>
         );
@@ -229,16 +291,13 @@ export function RegionRisk() {
 }
 export function ActivityChart() {
   const { t, events } = useMonitoring();
-  const counts = Array.from(
-    { length: 7 },
-    (_, i) =>
-      events.filter((e) => {
-        const hour = new Date(e.timestamp).getUTCHours();
-        const minute = new Date(e.timestamp).getUTCMinutes();
-        return Math.floor((hour * 60 + minute - 780) / 15) === i;
-      }).length,
+  // Events per UTC day over the last 7 days, by observation time.
+  const days = Array.from({ length: 7 }, (_, i) =>
+    new Date(Date.now() - (6 - i) * 86_400_000).toISOString().slice(0, 10),
   );
-  const pts = counts.map((n, i) => `${i * 50},${100 - n * 25}`).join(" ");
+  const counts = days.map((d) => events.filter((e) => e.timestamp.slice(0, 10) === d).length);
+  const max = Math.max(1, ...counts);
+  const pts = counts.map((n, i) => `${i * 50},${105 - (n / max) * 95}`).join(" ");
   return (
     <section className="panel">
       <div className="panel-head">
@@ -247,7 +306,7 @@ export function ActivityChart() {
           {t("Event Activity", "نشاط الأحداث")}
         </h2>
         <span className="text-[10px] text-muted-foreground">
-          {t("29 NOV · SAMPLE", "29 نوفمبر · تجريبي")}
+          {t("LAST 7 DAYS · UTC", "آخر 7 أيام · UTC")}
         </span>
       </div>
       <div className="chart-wrap">
@@ -256,8 +315,8 @@ export function ActivityChart() {
           preserveAspectRatio="none"
           role="img"
           aria-label={t(
-            "Sample event counts by 15-minute interval",
-            "عدد الأحداث التجريبية كل 15 دقيقة",
+            `Events per day: ${counts.join(", ")}`,
+            `الأحداث في اليوم: ${counts.join("، ")}`,
           )}
         >
           <path className="chart-grid" d="M0 25H300 M0 50H300 M0 75H300 M0 100H300" />
@@ -266,21 +325,34 @@ export function ActivityChart() {
         </svg>
       </div>
       <div className="flex justify-between px-5 pb-3 text-[9px] text-muted-foreground font-mono">
-        <span>13:00</span>
-        <span>13:30</span>
-        <span>14:00</span>
-        <span>14:30 UTC</span>
+        {days.map((d, i) => (
+          <span key={d}>
+            {d.slice(5)}
+            <br />
+            {counts[i]}
+          </span>
+        ))}
       </div>
       <div className="flex gap-4 px-5 pb-4 text-[10px]">
-        <span className="text-cyan">● {t("Sample events", "أحداث تجريبية")}</span>
-        <span className="text-muted-foreground">{t("15-minute intervals", "فواصل 15 دقيقة")}</span>
+        <span className="text-cyan">
+          ● {t("Events by observation date", "الأحداث حسب تاريخ الرصد")}
+        </span>
+        <span className="text-muted-foreground">
+          {t(`Peak ${max} per day`, `الذروة ${max} في اليوم`)}
+        </span>
       </div>
     </section>
   );
 }
 export function Dashboard() {
-  const { t, events, analyses, audit, select, weatherStatus } = useMonitoring();
+  const { t, language, events, analyses, audit, select, sources, dataMode, liveUpdatedAt } =
+    useMonitoring();
   const high = events.filter((e) => e.severity === "High").length;
+  const connectedSources = sources.filter((s) => s.status === "Connected").length;
+  const rank = { High: 0, Medium: 1, Low: 2 };
+  const priority = [...events]
+    .sort((a, b) => rank[a.severity] - rank[b.severity] || b.timestamp.localeCompare(a.timestamp))
+    .slice(0, 4);
   return (
     <>
       <PageHeading
@@ -291,14 +363,22 @@ export function Dashboard() {
       >
         <div className="flex items-center gap-2 text-[10px] text-muted-foreground border border-border rounded px-3 py-2">
           <CalendarDays size={13} />
-          {t("29 November 2026 · Sample", "29 نوفمبر 2026 · تجريبي")}
+          {new Date().toLocaleDateString(language === "ar" ? "ar-LY" : "en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })}
+          {" · "}
+          {dataMode === "demo" ? t("Demo mode", "وضع تجريبي") : t("Live", "مباشر")}
         </div>
         <Button
           size="sm"
           variant="outline"
           onClick={() =>
             downloadReport("LNIMC-situation-report.json", {
-              mode: "demonstration",
+              mode: dataMode === "demo" ? "demonstration (includes sample events)" : "live sources",
+              sources,
+              liveUpdatedAt,
               generatedAt: new Date().toISOString(),
               events,
               analyses,
@@ -317,7 +397,7 @@ export function Dashboard() {
             value: events.length,
             icon: Radio,
             color: "text-primary",
-            note: t("Across 3 operational regions", "عبر 3 مناطق عمليات"),
+            note: t("Real sources + field reports", "مصادر حقيقية + بلاغات ميدانية"),
             bottom: "text-muted-foreground",
           },
           {
@@ -325,7 +405,7 @@ export function Dashboard() {
             value: high,
             icon: TriangleAlert,
             color: "text-destructive",
-            note: t("Unverified · human review required", "غير مؤكدة · تتطلب مراجعة بشرية"),
+            note: t("Human review required before action", "تتطلب مراجعة بشرية قبل أي إجراء"),
             bottom: "text-destructive",
           },
           {
@@ -338,10 +418,10 @@ export function Dashboard() {
           },
           {
             label: t("Live Data Sources", "مصادر البيانات المباشرة"),
-            value: weatherStatus === "live" ? "01" : "00",
+            value: `${String(connectedSources).padStart(2, "0")}/${String(sources.length || 3).padStart(2, "0")}`,
             icon: ShieldCheck,
             color: "text-success",
-            note: t("Security sensors not connected", "حساسات الأمن غير متصلة"),
+            note: t("Verified connections only", "اتصالات تم التحقق منها فقط"),
             bottom: "text-muted-foreground",
           },
         ].map((s) => (
@@ -371,16 +451,19 @@ export function Dashboard() {
                 <TriangleAlert size={15} className="text-warning" />
                 {t("Priority Events", "الأحداث ذات الأولوية")}
               </h2>
-              <p className="panel-subtitle">
-                {t(
-                  "Sample scenarios · not verified incidents",
-                  "سيناريوهات تجريبية · ليست حوادث مؤكدة",
-                )}
-              </p>
+              <p className="panel-subtitle">{t("Highest severity first", "الأعلى خطورة أولاً")}</p>
             </div>
-            <span className="demo-tag">{t("DEMO", "تجريبي")}</span>
+            {dataMode === "demo" && <span className="demo-tag">{t("DEMO", "تجريبي")}</span>}
           </div>
-          {events.slice(0, 4).map((e) => (
+          {priority.length === 0 && (
+            <p className="p-4 text-xs text-muted-foreground">
+              {t(
+                "No events from connected sources right now.",
+                "لا توجد أحداث من المصادر المتصلة حالياً.",
+              )}
+            </p>
+          )}
+          {priority.map((e) => (
             <div
               role="button"
               tabIndex={0}
@@ -399,12 +482,14 @@ export function Dashboard() {
                 <div className="feed-meta">
                   <MapPin size={10} />
                   {t(e.location, e.locationAr)}
-                  <span className="ms-auto font-mono">{e.timestamp.slice(11, 16)}</span>
+                  <span className="ms-auto font-mono">
+                    {e.timestamp.slice(5, 10)} {e.timestamp.slice(11, 16)}
+                  </span>
                 </div>
                 <div className="mt-2 flex justify-between items-center">
                   <Severity event={e} />
                   <span className="text-[9px] text-muted-foreground">
-                    {t("Simulated", "محاكاة")}
+                    {t(...kindLabel[eventKind(e)])}
                   </span>
                 </div>
               </div>

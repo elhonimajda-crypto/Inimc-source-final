@@ -1,6 +1,6 @@
 import type { MonitoringEvent, AgentOutput } from "../monitoring";
 export async function climateAgent(event: MonitoringEvent): Promise<AgentOutput> {
-  const applicable = event.category !== "Cybersecurity";
+  const applicable = ["Weather", "Wildfire", "Disaster"].includes(event.category);
   return {
     agent: "Climate",
     eventId: event.id,

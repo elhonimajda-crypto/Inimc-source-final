@@ -4,13 +4,15 @@ export async function responseAgent(
   risk: AgentOutput,
 ): Promise<AgentOutput> {
   const recommendation =
-    event.category === "Cybersecurity"
-      ? "Review authorized logs and verify affected assets. Escalate to a security analyst; do not automatically block any system."
-      : event.category === "Wildfire"
-        ? "Verify the thermal observation with official sources and request a local assessment."
-        : event.category === "Disaster"
-          ? "Review local preparedness and verify any alert with the competent authority."
-          : "Verify current weather observations and notify the regional duty officer.";
+    event.category === "Intelligence"
+      ? "Open-source report: verify with the competent authority and at least one independent source before briefing; do not act on social media alone."
+      : event.category === "Cybersecurity"
+        ? "Review authorized logs and verify affected assets. Escalate to a security analyst; do not automatically block any system."
+        : event.category === "Wildfire"
+          ? "Verify the thermal observation with official sources and request a local assessment."
+          : event.category === "Disaster"
+            ? "Review local preparedness and verify any alert with the competent authority."
+            : "Verify current weather observations and notify the regional duty officer.";
   return {
     agent: "Response",
     eventId: event.id,

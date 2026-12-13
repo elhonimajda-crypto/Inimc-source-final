@@ -14,6 +14,7 @@ import { Route as AgentsRouteImport } from './routes/agents'
 import { Route as ClimateRouteImport } from './routes/climate'
 import { Route as CybersecurityRouteImport } from './routes/cybersecurity'
 import { Route as IncidentsRouteImport } from './routes/incidents'
+import { Route as IntelligenceRouteImport } from './routes/intelligence'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as RiskRouteImport } from './routes/risk'
@@ -44,6 +45,11 @@ const IncidentsRoute = IncidentsRouteImport.update({
   path: '/incidents',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IntelligenceRoute = IntelligenceRouteImport.update({
+  id: '/intelligence',
+  path: '/intelligence',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MapRoute = MapRouteImport.update({
   id: '/map',
   path: '/map',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/climate': typeof ClimateRoute
   '/cybersecurity': typeof CybersecurityRoute
   '/incidents': typeof IncidentsRoute
+  '/intelligence': typeof IntelligenceRoute
   '/map': typeof MapRoute
   '/reports': typeof ReportsRoute
   '/risk': typeof RiskRoute
@@ -82,6 +89,7 @@ export interface FileRoutesByTo {
   '/climate': typeof ClimateRoute
   '/cybersecurity': typeof CybersecurityRoute
   '/incidents': typeof IncidentsRoute
+  '/intelligence': typeof IntelligenceRoute
   '/map': typeof MapRoute
   '/reports': typeof ReportsRoute
   '/risk': typeof RiskRoute
@@ -94,6 +102,7 @@ export interface FileRoutesById {
   '/climate': typeof ClimateRoute
   '/cybersecurity': typeof CybersecurityRoute
   '/incidents': typeof IncidentsRoute
+  '/intelligence': typeof IntelligenceRoute
   '/map': typeof MapRoute
   '/reports': typeof ReportsRoute
   '/risk': typeof RiskRoute
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/climate'
     | '/cybersecurity'
     | '/incidents'
+    | '/intelligence'
     | '/map'
     | '/reports'
     | '/risk'
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/climate'
     | '/cybersecurity'
     | '/incidents'
+    | '/intelligence'
     | '/map'
     | '/reports'
     | '/risk'
@@ -129,6 +140,7 @@ export interface FileRouteTypes {
     | '/climate'
     | '/cybersecurity'
     | '/incidents'
+    | '/intelligence'
     | '/map'
     | '/reports'
     | '/risk'
@@ -141,6 +153,7 @@ export interface RootRouteChildren {
   ClimateRoute: typeof ClimateRoute
   CybersecurityRoute: typeof CybersecurityRoute
   IncidentsRoute: typeof IncidentsRoute
+  IntelligenceRoute: typeof IntelligenceRoute
   MapRoute: typeof MapRoute
   ReportsRoute: typeof ReportsRoute
   RiskRoute: typeof RiskRoute
@@ -184,6 +197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IncidentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/intelligence': {
+      id: '/intelligence'
+      path: '/intelligence'
+      fullPath: '/intelligence'
+      preLoaderRoute: typeof IntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/map': {
       id: '/map'
       path: '/map'
@@ -221,6 +241,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClimateRoute: ClimateRoute,
   CybersecurityRoute: CybersecurityRoute,
   IncidentsRoute: IncidentsRoute,
+  IntelligenceRoute: IntelligenceRoute,
   MapRoute: MapRoute,
   ReportsRoute: ReportsRoute,
   RiskRoute: RiskRoute,

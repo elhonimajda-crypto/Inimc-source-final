@@ -20,16 +20,24 @@ import {
   CircleHelp,
   Check,
   Eye,
+  Newspaper,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMonitoring } from "./store";
+import { Toaster } from "@/components/ui/sonner";
 import { VoiceAssistant } from "./VoiceAssistant";
-import { regionArabic, sourceArabic, severityArabic } from "@/lib/monitoring";
+import { eventKind, kindLabel, regionArabic, sourceArabic, severityArabic } from "@/lib/monitoring";
 export const navigation = [
   { path: "/", en: "National Overview", ar: "نظرة وطنية عامة", icon: LayoutDashboard },
   { path: "/map", en: "Interactive Libya Map", ar: "خريطة ليبيا التفاعلية", icon: Map },
   { path: "/cybersecurity", en: "Cybersecurity", ar: "الأمن السيبراني", icon: ShieldCheck },
   { path: "/climate", en: "Climate & Weather", ar: "المناخ والطقس", icon: CloudSun },
+  {
+    path: "/intelligence",
+    en: "Open-Source Intelligence",
+    ar: "الاستخبارات المفتوحة",
+    icon: Newspaper,
+  },
   { path: "/agents", en: "Multi-Agent Center", ar: "مركز الوكلاء المتعددين", icon: Network },
   { path: "/incidents", en: "Threats & Incidents", ar: "التهديدات والحوادث", icon: TriangleAlert },
   { path: "/risk", en: "Risk Assessment", ar: "تقييم المخاطر", icon: ChartNoAxesCombined },
@@ -37,8 +45,20 @@ export const navigation = [
   { path: "/settings", en: "Settings", ar: "الإعدادات", icon: Settings },
 ] as const;
 export function OperationsShell({ children }: { children: ReactNode }) {
-  const { t, language, setLanguage, selected, select, analyses, approved, approve, audit } =
-    useMonitoring();
+  const {
+    t,
+    language,
+    setLanguage,
+    selected,
+    select,
+    analyses,
+    approved,
+    approve,
+    audit,
+    events,
+    dataMode,
+    sources,
+  } = useMonitoring();
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const current = navigation.find((n) => n.path === pathname);
@@ -82,7 +102,9 @@ export function OperationsShell({ children }: { children: ReactNode }) {
                 <n.icon size={17} strokeWidth={1.6} />
                 <span>{t(n.en, n.ar)}</span>
                 {n.path === "/incidents" && (
-                  <span className="ms-auto text-[10px] text-warning">08</span>
+                  <span className="ms-auto text-[10px] text-warning">
+                    {String(events.filter((e) => e.severity === "High").length).padStart(2, "0")}
+                  </span>
                 )}
               </Link>
             </div>
@@ -94,7 +116,9 @@ export function OperationsShell({ children }: { children: ReactNode }) {
             {t("Analysis engine operational", "محرك التحليل يعمل")}
           </div>
           <div className="text-[10px] text-muted-foreground mt-2">
-            {t("Local demonstration • v1.0.0", "عرض محلي • الإصدار 1.0.0")}
+            {dataMode === "demo"
+              ? t("Demo scenarios shown • v1.1.0", "تظهر سيناريوهات تجريبية • الإصدار 1.1.0")
+              : t("Live sources • v1.1.0", "مصادر مباشرة • الإصدار 1.1.0")}
           </div>
           <div className="mt-4 pt-4 border-t border-border flex items-center gap-2 text-muted-foreground text-[10px]">
             <Shield size={12} />
@@ -124,7 +148,14 @@ export function OperationsShell({ children }: { children: ReactNode }) {
               <span className="status-dot" />
               {t("Engine online", "المحرك متصل")}
             </div>
-            <span className="demo-tag">{t("DEMO MODE", "وضع العرض")}</span>
+            {dataMode === "demo" ? (
+              <span className="demo-tag">{t("DEMO MODE", "وضع العرض")}</span>
+            ) : (
+              <span className="text-[10px] text-muted-foreground">
+                {t("Sources", "المصادر")} {sources.filter((s) => s.status === "Connected").length}/
+                {sources.length || 3}
+              </span>
+            )}
             <Button
               variant="ghost"
               size="sm"
@@ -160,8 +191,8 @@ export function OperationsShell({ children }: { children: ReactNode }) {
             <span className="flex items-center gap-1.5">
               <CircleHelp size={11} />
               {t(
-                "Demonstration data · Human approval required",
-                "بيانات تجريبية · تتطلب موافقة بشرية",
+                "Every source is labelled · Human approval required",
+                "كل مصدر موسوم · تتطلب موافقة بشرية",
               )}
             </span>
           </footer>
@@ -208,7 +239,56 @@ export function OperationsShell({ children }: { children: ReactNode }) {
                 </div>
                 <div>
                   <dt>{t("PROVENANCE", "مصدر البيانات")}</dt>
-                  <dd>{language === "en" ? selected.source : sourceArabic[selected.source]}</dd>
+                  <dd>
+                    {selected.providerUrl ? (
+                      <a
+                        href={selected.providerUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary underline"
+                      >
+                        {selected.provider ?? selected.source}
+                      </a>
+                    ) : (
+                      (selected.provider ??
+                      (language === "en" ? selected.source : sourceArabic[selected.source]))
+                    )}
+                    <div className="text-[10px] text-muted-foreground">
+                      {t(...kindLabel[eventKind(selected)])}
+                      {selected.confidence
+                        ? ` · ${t("confidence", "الثقة")} ${selected.confidence}`
+                        : ""}
+                    </div>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("COORDINATES", "الإحداثيات")}</dt>
+                  <dd className="font-mono">
+                    {selected.lat.toFixed(4)}, {selected.lng.toFixed(4)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("DETECTED / IMPORTED", "وقت الرصد / الاستيراد")}</dt>
+                  <dd className="font-mono text-[11px]">
+                    {(selected.observedAt ?? selected.timestamp).slice(0, 16).replace("T", " ")} UTC
+                    <br />
+                    {selected.importedAt
+                      ? `${selected.importedAt.slice(0, 16).replace("T", " ")} UTC`
+                      : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("LAST UPDATE / VALID UNTIL", "آخر تحديث / صالح حتى")}</dt>
+                  <dd className="font-mono text-[11px]">
+                    {(selected.updatedAt ?? selected.importedAt ?? selected.timestamp)
+                      .slice(0, 16)
+                      .replace("T", " ")}{" "}
+                    UTC
+                    <br />
+                    {selected.validUntil
+                      ? `${selected.validUntil.slice(0, 16).replace("T", " ")} UTC`
+                      : "—"}
+                  </dd>
                 </div>
                 <div>
                   <dt>{t("RISK / CONFIDENCE", "المخاطر / الثقة")}</dt>
@@ -240,8 +320,8 @@ export function OperationsShell({ children }: { children: ReactNode }) {
               </div>
               <div className="notice mt-4">
                 {t(
-                  "Approval records a review decision only. It does not execute a response. This demonstration audit is retained for this session only.",
-                  "تسجل الموافقة قرار مراجعة فقط، ولا تنفذ استجابة. يُحفظ سجل العرض خلال الجلسة فقط.",
+                  "Approval records a review decision only. It does not execute a response. Until the database phase, the audit trail is kept for this browser session only.",
+                  "تسجل الموافقة قرار مراجعة فقط، ولا تنفذ استجابة. حتى تفعيل قاعدة البيانات، يُحفظ سجل التدقيق خلال جلسة المتصفح فقط.",
                 )}
               </div>
               {approved.has(selected.id) ? (
@@ -278,6 +358,7 @@ export function OperationsShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <VoiceAssistant />
+      <Toaster position="top-center" richColors />
     </div>
   );
 }

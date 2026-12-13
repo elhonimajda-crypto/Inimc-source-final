@@ -8,6 +8,8 @@ import {
   type MonitoringEvent,
 } from "@/lib/monitoring";
 import { findPlace, placeNames } from "./places";
+import type { CityForecast } from "@/lib/sources/forecast";
+import type { SourceState } from "@/lib/sources/live.functions";
 
 export const proposalSchema = z.object({
   category: z.enum(["Cybersecurity", "Weather", "Wildfire", "Disaster"]),
@@ -49,15 +51,31 @@ export function buildSnapshot(input: {
   approved: Set<string>;
   weatherStatus: string;
   selected: MonitoringEvent | null;
+  forecasts?: CityForecast[];
+  sources?: SourceState[];
+  dataMode?: string;
 }): string {
   const lines: string[] = [];
+  lines.push(`Data mode: ${input.dataMode ?? "live"}`);
   lines.push(`Weather source status: ${input.weatherStatus}`);
+  for (const s of input.sources ?? [])
+    lines.push(`Source ${s.name}: ${s.status} (${s.count} records; ${s.message})`);
+  if (input.forecasts?.length) {
+    lines.push(
+      "",
+      "City forecasts (LNIMC model level | now | rain mm per day for 7 days | reasons):",
+    );
+    for (const f of input.forecasts)
+      lines.push(
+        `- ${f.place.name}: ${f.level} | ${f.current.temperature}°C, humidity ${f.current.humidity}%, wind ${f.current.windKmh} km/h, ${f.current.pressureHpa} hPa | ${f.daily.map((d) => d.precipitationMm).join("/")} | ${f.reasons.map((r) => r[0]).join("; ") || "none"}`,
+      );
+  }
   if (input.selected) lines.push(`Event currently open on screen: ${input.selected.id}`);
   lines.push("", "Events (id | category | severity | location, region | source | time | title):");
   for (const e of input.events.slice(0, 120)) {
     const a = input.analyses.find((x) => x.event.id === e.id);
     lines.push(
-      `- ${e.id} | ${e.category} | ${e.severity} | ${e.location}, ${e.region} | ${e.source} | ${e.timestamp} | ${e.title}` +
+      `- ${e.id} | ${e.category} | ${e.severity} | ${e.location}, ${e.region} | ${e.kind ?? e.source}${e.provider ? ` via ${e.provider}` : ""} | ${e.timestamp} | ${e.title}` +
         (e.value !== undefined ? ` | value ${e.value}` : "") +
         `\n  detail: ${e.detail.slice(0, 300)}` +
         (a

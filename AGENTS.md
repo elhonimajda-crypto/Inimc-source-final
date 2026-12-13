@@ -33,5 +33,8 @@ use the editor.
 - Keep six deterministic agents in independent modules and combine their structured outputs through the orchestrator; parallel domain analysis remains independently auditable.
 - Validate all events against the bundled Libya polygon before displaying them, and assign operational regions centrally; never rely on a bounding box alone.
 - Load Leaflet only through a lazy component behind ClientOnly; browser-only map imports must not enter SSR.
-- Demo state, imports and audit records are session-scoped, with downloadable reports; do not imply durable or authenticated operational storage.
+- Live data comes only from real sources in `src/lib/sources/` (server-side, cached, one retry). Every event carries its `kind` (observed, official-warning, forecast, field-report, security, open-source, simulated) and provider; never show a forecast or sample as an observation. Sample events appear only in Demo mode.
+- Open-source intelligence (`src/lib/osint/`) reads public news feeds and public Facebook pages through Meta's official Graph API only: no scraping, no personal profiles or groups, and no data about private individuals. Its recommendations are for human review and never trigger alerts or actions by themselves.
+- A source is "Connected" only after a successful request; otherwise Delayed, Error or Disconnected (see `docs/methodology.md`).
+- Until the database phase (`docs/lovable-prompts.md`), imports, field reports and audit records are session-scoped; do not imply durable or authenticated storage.
 - Use shared bilingual monitoring state and separate content routes for the nine dashboard sections; all pages receive unique head metadata.
