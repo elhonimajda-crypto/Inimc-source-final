@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { isInLibya } from "@/lib/monitoring";
 import { fireSeverity, fireToEvent, parseFirmsCsv } from "./firms";
 import { gdacsToEvents } from "./gdacs";
@@ -106,8 +106,13 @@ describe("source status", () => {
     expect(r).toMatchObject({ value: [1], fresh: false, error: "down" });
   });
   it("marks FIRMS Disconnected without a key", async () => {
-    // network-free: GDACS and Open-Meteo fail fast here only if offline; we only inspect FIRMS
-    const data = await collectLiveData({}).catch(() => null);
-    if (data) expect(data.sources.find((s) => s.id === "firms")?.status).toBe("Disconnected");
-  }, 60_000);
+    // Network-free: every request fails at once, so only the FIRMS status matters here.
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    try {
+      const data = await collectLiveData({});
+      expect(data.sources.find((s) => s.id === "firms")?.status).toBe("Disconnected");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

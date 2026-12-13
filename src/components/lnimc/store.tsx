@@ -20,11 +20,14 @@ import {
 import { orchestrate } from "@/lib/agents/orchestrator";
 import { getLiveData, type SourceState } from "@/lib/sources/live.functions";
 import type { CityForecast } from "@/lib/sources/forecast";
+import { getIntelligence, type IntelResult } from "@/lib/osint/intelligence.functions";
 
 /** "live" shows only real sources; "demo" adds the labelled sample scenarios for training. */
 export type DataMode = "live" | "demo";
 /** How often the browser asks the server for fresh data (the server caches per source). */
 export const LIVE_REFRESH_MS = 5 * 60_000;
+/** The intelligence cycle is heavier (feeds + one AI call); the server caches it for an hour. */
+export const INTEL_REFRESH_MS = 30 * 60_000;
 
 interface Store {
   language: Language;
@@ -53,6 +56,10 @@ interface Store {
   liveUpdatedAt: string | null;
   liveLoading: boolean;
   refreshLive: () => Promise<void>;
+  /** Open-source intelligence: news feeds and public Facebook pages, assessed per domain. */
+  intel: IntelResult | null;
+  intelLoading: boolean;
+  refreshIntel: (force?: boolean) => Promise<void>;
 }
 const Context = createContext<Store | null>(null);
 
@@ -67,6 +74,8 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
   const [forecasts, setForecasts] = useState<CityForecast[]>([]);
   const [liveUpdatedAt, setLiveUpdatedAt] = useState<string | null>(null);
   const [liveLoading, setLiveLoading] = useState(false);
+  const [intel, setIntel] = useState<IntelResult | null>(null);
+  const [intelLoading, setIntelLoading] = useState(false);
   const [dataMode, setDataModeState] = useState<DataMode>("live");
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
@@ -79,8 +88,13 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
   languageRef.current = language;
 
   const events = useMemo(
-    () => [...localEvents, ...liveEvents, ...(dataMode === "demo" ? sampleEvents : [])],
-    [localEvents, liveEvents, dataMode],
+    () => [
+      ...localEvents,
+      ...liveEvents,
+      ...(intel?.events ?? []),
+      ...(dataMode === "demo" ? sampleEvents : []),
+    ],
+    [localEvents, liveEvents, intel, dataMode],
   );
 
   const addAudit = useCallback((entry: Omit<AuditEntry, "id" | "time">) => {
@@ -148,6 +162,43 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
       setLiveLoading(false);
     }
   }, [addAudit]);
+
+  const refreshIntel = useCallback(
+    async (force = false) => {
+      setIntelLoading(true);
+      try {
+        const data = await getIntelligence({ data: { force } });
+        setIntel(data);
+        for (const s of data.sources)
+          if (s.status === "Error" || s.status === "Delayed")
+            addAudit({
+              agent: "Intelligence",
+              eventId: s.id,
+              action: `${s.name}: ${s.status}. ${s.message}`,
+              status: "error",
+            });
+      } catch (error) {
+        console.error("[intel] refresh failed", error);
+        addAudit({
+          agent: "Intelligence",
+          eventId: "osint",
+          action: "Could not run the open-source intelligence cycle.",
+          status: "error",
+        });
+      } finally {
+        setIntelLoading(false);
+      }
+    },
+    [addAudit],
+  );
+
+  useEffect(() => {
+    void refreshIntel();
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refreshIntel();
+    }, INTEL_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [refreshIntel]);
 
   useEffect(() => {
     const saved = localStorage.getItem("lnimc-data-mode");
@@ -225,11 +276,14 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
         setWeatherStatus: (s) => setWeatherStatus(s === "loading" ? "loading" : null),
         dataMode,
         setDataMode,
-        sources,
+        sources: intel ? [...sources, ...intel.sources] : sources,
         forecasts,
         liveUpdatedAt,
         liveLoading,
         refreshLive,
+        intel,
+        intelLoading,
+        refreshIntel,
       }}
     >
       {children}

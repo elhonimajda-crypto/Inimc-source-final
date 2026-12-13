@@ -3,7 +3,7 @@ import boundary from "@/assets/libya.geo.json";
 import type { Polygon } from "geojson";
 export type Language = "en" | "ar";
 export type Region = "Western" | "Eastern" | "Southern";
-export type Category = "Cybersecurity" | "Weather" | "Wildfire" | "Disaster";
+export type Category = "Cybersecurity" | "Weather" | "Wildfire" | "Disaster" | "Intelligence";
 export type SourceStatus =
   "Simulated Data" | "Live API Data" | "Connected Security Data" | "Field Report";
 export interface MonitoringEvent {
@@ -42,7 +42,13 @@ export interface MonitoringEvent {
   validUntil?: string;
 }
 export type EventKind =
-  "observed" | "official-warning" | "forecast" | "simulated" | "field-report" | "security";
+  | "observed"
+  | "official-warning"
+  | "forecast"
+  | "simulated"
+  | "field-report"
+  | "security"
+  | "open-source";
 export const kindLabel: Record<EventKind, [string, string]> = {
   observed: ["Observed by satellite or sensor", "مرصود فعلياً بالأقمار الصناعية أو الحساسات"],
   "official-warning": ["Official warning", "تحذير رسمي"],
@@ -50,6 +56,7 @@ export const kindLabel: Record<EventKind, [string, string]> = {
   simulated: ["Simulated demo data", "بيانات محاكاة تجريبية"],
   "field-report": ["Field report, unverified", "بلاغ ميداني غير مؤكد"],
   security: ["Security event", "حدث أمني"],
+  "open-source": ["Open-source news, unverified", "خبر من مصادر مفتوحة، غير مؤكد"],
 };
 export function eventKind(e: MonitoringEvent): EventKind {
   if (e.kind) return e.kind;
@@ -235,6 +242,7 @@ export const categoryArabic: Record<Category, string> = {
   Weather: "الطقس",
   Wildfire: "حرائق الغابات",
   Disaster: "الكوارث",
+  Intelligence: "الاستخبارات المفتوحة",
 };
 export const regionArabic: Record<Region, string> = {
   Western: "الغربية",

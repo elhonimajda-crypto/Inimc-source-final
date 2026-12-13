@@ -3,9 +3,17 @@ export async function riskAgent(
   event: MonitoringEvent,
   outputs: AgentOutput[],
 ): Promise<AgentOutput> {
-  const domain = outputs.filter((o) => o.agent === "Cybersecurity" || o.agent === "Climate");
+  const domain = outputs.filter(
+    (o) =>
+      o.agent === "Cybersecurity" ||
+      o.agent === "Climate" ||
+      (event.category === "Intelligence" && o.agent === "Intelligence"),
+  );
   const base = Math.max(0, ...domain.map((o) => o.score));
-  const correlation = outputs.find((o) => o.agent === "Intelligence")?.score ?? 0;
+  const correlation =
+    event.category === "Intelligence"
+      ? 0
+      : (outputs.find((o) => o.agent === "Intelligence")?.score ?? 0);
   return {
     agent: "Risk Assessment",
     eventId: event.id,

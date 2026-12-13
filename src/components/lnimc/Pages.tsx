@@ -698,6 +698,8 @@ export function SettingsPage() {
     sources,
     liveLoading,
     refreshLive,
+    refreshIntel,
+    intelLoading,
     dataMode,
     setDataMode,
   } = useMonitoring();
@@ -757,10 +759,13 @@ export function SettingsPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => void refreshLive()}
-            disabled={liveLoading}
+            onClick={() => {
+              void refreshLive();
+              void refreshIntel(true);
+            }}
+            disabled={liveLoading || intelLoading}
           >
-            <RefreshCw className={liveLoading ? "animate-spin" : ""} />
+            <RefreshCw className={liveLoading || intelLoading ? "animate-spin" : ""} />
             {t("Test connections", "اختبر الاتصالات")}
           </Button>
         </div>

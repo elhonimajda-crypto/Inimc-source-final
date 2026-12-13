@@ -11,10 +11,7 @@ import {
 } from "./shared";
 import { placeNames } from "./places";
 
-// Claude Haiku 5.5: the fastest and least expensive Claude model, with image input.
-// For deeper answers, change only this line (for example "anthropic/claude-sonnet-5-5").
-const MODEL = "anthropic/claude-haiku-5-5";
-const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
+import { GATEWAY_URL, MODEL } from "@/lib/ai/gateway";
 
 const SYSTEM = `You are the voice assistant of LNIMC, the Libya National Intelligence & Monitoring Center dashboard. The people talking to you are the center's own analysts.
 

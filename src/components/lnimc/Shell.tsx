@@ -20,6 +20,7 @@ import {
   CircleHelp,
   Check,
   Eye,
+  Newspaper,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMonitoring } from "./store";
@@ -31,6 +32,12 @@ export const navigation = [
   { path: "/map", en: "Interactive Libya Map", ar: "خريطة ليبيا التفاعلية", icon: Map },
   { path: "/cybersecurity", en: "Cybersecurity", ar: "الأمن السيبراني", icon: ShieldCheck },
   { path: "/climate", en: "Climate & Weather", ar: "المناخ والطقس", icon: CloudSun },
+  {
+    path: "/intelligence",
+    en: "Open-Source Intelligence",
+    ar: "الاستخبارات المفتوحة",
+    icon: Newspaper,
+  },
   { path: "/agents", en: "Multi-Agent Center", ar: "مركز الوكلاء المتعددين", icon: Network },
   { path: "/incidents", en: "Threats & Incidents", ar: "التهديدات والحوادث", icon: TriangleAlert },
   { path: "/risk", en: "Risk Assessment", ar: "تقييم المخاطر", icon: ChartNoAxesCombined },

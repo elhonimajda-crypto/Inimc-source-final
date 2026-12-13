@@ -99,3 +99,43 @@ Each open incident adds to R, and R never goes above 100.
   - **Error**: no data at all.
   - **Disconnected**: the source isn't set up (for example, no key).
 - A new high-severity observed event, official warning or forecast shows an on-screen alert and goes into the audit log. If the person has allowed it, the browser also sends a notification.
+
+## 7. Open-source intelligence (`src/lib/osint/`)
+
+The intelligence agent reads **public** Libyan sources only and assesses risk in six domains: security, political, air (aviation and airspace), maritime, land (roads and borders) and weather.
+
+**Sources**
+
+- Google News search feeds in Arabic, one per domain, for the last 2 days. Google's terms allow personal, non-commercial use: for an official deployment, replace or add the outlets' own RSS feeds with `OSINT_RSS_FEEDS`.
+- Public Facebook pages through Meta's official Graph API (`/{page}/posts`), with `META_ACCESS_TOKEN` and `OSINT_FACEBOOK_PAGES`. This needs a Meta app approved for Page Public Content Access. There is no scraping, and no personal profiles or groups are read.
+
+**Cycle** (`intelligence.functions.ts`, cached on the server for 60 minutes; a manual refresh at most every 10 minutes)
+
+1. Collect the items of the last 48 hours.
+2. Group the same story told by several outlets (Jaccard similarity of normalised Arabic words ≥ 0.45). The number of distinct outlets is the story's **corroboration**.
+3. Classify with keyword rules (whole words, Arabic prefixes allowed, so «مطار» does not match «أمطار»). The rules are always available and free.
+4. If `LOVABLE_API_KEY` is set, one AI call per cycle refines the domain, severity, place and summaries of up to 40 stories, and writes the narrative. If the call fails, the rule-based result is kept.
+
+**Risk of one report**
+
+`risk = 100 × severity × credibility × exp(−age_hours / 48)`
+
+- Severity: High 0.8, Medium 0.5, Low 0.2.
+- Credibility: official 0.9, press 0.7, social page 0.5; plus 0.1 for each additional outlet reporting the same story, up to 1.
+
+**Risk of a domain**
+
+`score = top1 + 0.3 × top2 + 0.15 × top3` (capped at 100). The most serious reports drive it, so many routine stories cannot add up to a critical level.
+
+Levels: critical ≥ 70, high ≥ 45, medium ≥ 25, low below 25.
+
+**Outputs**
+
+- Domain cards, the list of reports with links to each source, a situation summary, and the report as Markdown (Arabic or English) or JSON.
+- Recommendations from a fixed playbook for every domain at medium risk or above (immediate for critical, high for high). They are for human review only: nothing is executed.
+- Reports with a known Libyan place appear on the map as kind **open-source** («مصدر مفتوح») in the «Open-source news» layer. They never trigger alerts by themselves, and the event analysis tells the operator to confirm with the competent authority first.
+
+**Status**
+
+- **News feeds**: Connected when all feeds answer, Delayed when some do, Error when none do.
+- **Facebook pages**: Disconnected until the token and the page list are set. Each page's error (for example, a missing permission) is shown in the message.

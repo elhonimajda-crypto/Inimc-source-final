@@ -1467,3 +1467,75 @@
 .map-tools.compact {
   top: 48px;
 }
+
+/* Open-source intelligence page */
+.intel-card {
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.intel-card:hover,
+.intel-card.active {
+  border-color: var(--primary);
+}
+.intel-card h3 {
+  margin: 0;
+}
+.intel-score {
+  font-size: 30px;
+  font-weight: 700;
+  margin-top: 10px;
+  font-family: var(--font-mono, monospace);
+}
+.intel-score small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.intel-bar {
+  height: 5px;
+  background: var(--muted);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 6px 0 8px;
+}
+.intel-bar span {
+  display: block;
+  height: 100%;
+  background: #16a34a;
+}
+.intel-bar span.medium {
+  background: #ca8a04;
+}
+.intel-bar span.high {
+  background: #ea580c;
+}
+.intel-bar span.critical {
+  background: #dc2626;
+}
+.intel-recs {
+  list-style: none;
+  margin: 0;
+  padding: 12px 16px;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.intel-link {
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+}
+.intel-link:hover {
+  text-decoration: underline;
+}
+.intel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 900px) {
+  .intel-grid {
+    grid-template-columns: 1fr;
+  }
+}

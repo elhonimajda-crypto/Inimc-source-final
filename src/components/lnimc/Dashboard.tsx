@@ -9,6 +9,7 @@ import {
   Flame,
   MapPin,
   Network,
+  Newspaper,
   Radio,
   Shield,
   ShieldCheck,
@@ -70,24 +71,28 @@ export function Severity({ event }: { event: MonitoringEvent }) {
 }
 export function EventIcon({ event }: { event: MonitoringEvent }) {
   const Icon =
-    event.category === "Cybersecurity"
-      ? Shield
-      : event.category === "Weather"
-        ? CloudSun
-        : event.category === "Wildfire"
-          ? Flame
-          : Waves;
+    event.category === "Intelligence"
+      ? Newspaper
+      : event.category === "Cybersecurity"
+        ? Shield
+        : event.category === "Weather"
+          ? CloudSun
+          : event.category === "Wildfire"
+            ? Flame
+            : Waves;
   return (
     <Icon
       size={15}
       className={
-        event.category === "Cybersecurity"
-          ? "text-primary"
-          : event.category === "Weather"
-            ? "text-cyan"
-            : event.category === "Wildfire"
-              ? "text-warning"
-              : "text-destructive"
+        event.category === "Intelligence"
+          ? "text-cyan"
+          : event.category === "Cybersecurity"
+            ? "text-primary"
+            : event.category === "Weather"
+              ? "text-cyan"
+              : event.category === "Wildfire"
+                ? "text-warning"
+                : "text-destructive"
       }
     />
   );
@@ -128,7 +133,7 @@ export function MapPanel({ large = false }: { large?: boolean }) {
       </div>
       {large && (
         <div className="px-4 py-3 border-b border-border flex gap-2 flex-wrap items-center">
-          {["All", "Wildfire", "Disaster", "Weather", "Cybersecurity"].map((c) => (
+          {["All", "Wildfire", "Disaster", "Weather", "Cybersecurity", "Intelligence"].map((c) => (
             <Button
               key={c}
               size="sm"

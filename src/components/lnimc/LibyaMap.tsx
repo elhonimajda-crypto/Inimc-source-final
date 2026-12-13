@@ -17,12 +17,13 @@ import {
 import { filterEvents, noFilters, type EventFilters } from "@/lib/filters";
 import { levelArabic, type CityForecast, type WarningLevel } from "@/lib/sources/forecast";
 
-type LayerKey = "fires" | "floods" | "weather" | "threats" | "zones" | "me";
+type LayerKey = "fires" | "floods" | "weather" | "threats" | "intel" | "zones" | "me";
 const layerNames: Record<LayerKey, [string, string]> = {
   fires: ["Fires & forests", "الحرائق والغابات"],
   floods: ["Floods & disasters", "الفيضانات والكوارث"],
   weather: ["Weather", "الطقس"],
   threats: ["Cyber threats", "التهديدات السيبرانية"],
+  intel: ["Open-source news", "أخبار المصادر المفتوحة"],
   zones: ["Risk zones (forecast & warnings)", "مناطق الخطر (توقعات وتحذيرات)"],
   me: ["My location", "موقعي"],
 };
@@ -31,6 +32,7 @@ const categoryLayer: Record<Category, LayerKey> = {
   Disaster: "floods",
   Weather: "weather",
   Cybersecurity: "threats",
+  Intelligence: "intel",
 };
 const levelColor: Record<WarningLevel, string> = {
   low: "#22c55e",
@@ -184,7 +186,7 @@ export default function LibyaMap({
   useEffect(() => {
     const groups = layersRef.current;
     if (!groups) return;
-    (["fires", "floods", "weather", "threats", "zones"] as LayerKey[]).forEach((k) =>
+    (["fires", "floods", "weather", "threats", "intel", "zones"] as LayerKey[]).forEach((k) =>
       groups[k].clearLayers(),
     );
     for (const e of visible) {

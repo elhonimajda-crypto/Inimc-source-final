@@ -18,6 +18,10 @@ In **Settings → Secrets**, add:
 
 - `NASA_FIRMS_MAP_KEY`. Get it free with your email at https://firms.modaps.eosdis.nasa.gov/api/map_key/
 - `OPENWEATHER_API_KEY` (optional)
+- For the intelligence agent's Facebook pages (optional; news feeds work without it):
+  - `META_ACCESS_TOKEN`: a token from a Meta developer app that Meta approved for **Page Public Content Access**.
+  - `OSINT_FACEBOOK_PAGES`: the public pages to follow, separated by commas, each as `Name|page-id-or-username|tier`. The tier is `official`, `press` or `social` (default `social`). Example: `Ministry of Interior|LibyaMOI|official, Libya Observer|libyaobserver|press`.
+- `OSINT_RSS_FEEDS` (optional): extra RSS news feeds, in the same `Name|url|tier` format.
 
 Then publish. NASA FIRMS turns **Connected** in Settings → Data source connections.
 

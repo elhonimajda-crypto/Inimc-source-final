@@ -8,7 +8,7 @@ import { fetchForecasts, forecastToEvent, type CityForecast } from "./forecast";
 
 export type ConnectionStatus = "Connected" | "Disconnected" | "Delayed" | "Error";
 export interface SourceState {
-  id: "firms" | "gdacs" | "open-meteo";
+  id: "firms" | "gdacs" | "open-meteo" | "osint-news" | "osint-facebook";
   name: string;
   status: ConnectionStatus;
   checkedAt: string;
